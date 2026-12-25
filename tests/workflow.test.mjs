@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+test('application state, navigation, save, review, reload and reset',async()=>{
+ const store=new Map(),handlers={}, app={innerHTML:'',addEventListener:(event,handler)=>handlers[event]=handler};
+ const fields={};let form=null;const originalFormData=globalThis.FormData,originalFetch=globalThis.fetch;
+ globalThis.FormData=class{constructor(){return Object.entries(form||{});}};
+ globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+ globalThis.window={scrollTo(){}};
+ globalThis.document={querySelector:s=>s==='#app'?app:s==='#report-form'?{}:null,createElement:()=>({setAttribute(){},remove(){}}),body:{append(){}}};
+ globalThis.confirm=()=>true;
+ globalThis.prompt=()=>"Fictional reviewer and action";
+ const click=(action,dataset={})=>handlers.click({target:{closest:()=>({dataset:{action,...dataset}})}});
+ const submit=(id,mode='rules')=>handlers.submit({preventDefault(){},target:{id},submitter:{value:mode}});
+ try{
+ await import('../src/app.js');
+ assert.match(app.innerHTML,/Care overview/);
+ click('nav',{page:'participants'});assert.match(app.innerHTML,/Amelia Morgan/);
+ click('participant',{id:'P-104'});assert.match(app.innerHTML,/Care timeline/);assert.match(app.innerHTML,/Participant intelligence/);click('nav',{page:'evaluation'});assert.match(app.innerHTML,/Rules F1/);
+ click('nav',{page:'new'});click('sample');assert.match(app.innerHTML,/Amelia declined breakfast/);
+ form={participantId:'P-104',worker:'Jordan Lee',date:'2026-12-25',shift:'08:00–14:00',raw:'Amelia declined breakfast and appeared unsteady while walking. Handover provided to the team lead.'};
+ submit('report-form');assert.match(app.innerHTML,/Matched observations \(2\)/);
+ click('save-report');assert.match(app.innerHTML,/Saved analysis output/);
+ const getData=()=>JSON.parse(store.get('careguard-v1-demo'));
+ assert.equal(getData().reports.length,9);
+ const {deriveAlerts}=await import('../src/analysis.js');
+ const a=deriveAlerts(getData().reports).find(x=>x.type==='Cross-shift pattern');
+ click('alert',{id:a.id});assert.match(app.innerHTML,/Exact source evidence/);
+ click('review',{id:a.id});assert.equal(getData().reviews[a.id].status,'Reviewed');
+ click('reopen',{id:a.id});assert.equal(getData().reviews[a.id],undefined);
+ click('followup',{id:a.id});assert.equal(getData().reviews[a.id].status,'Follow-up requested');
+ const {load}=await import('../src/data.js');assert.equal(load().reports.length,9);assert.equal(load().reviews[a.id].status,'Follow-up requested');
+ click('nav',{page:'history'});assert.match(app.innerHTML,/9 reports/);
+ click('nav',{page:'settings'});click('reset');assert.equal(getData().reports.length,8);assert.deepEqual(getData().reviews,{});
+ click('nav',{page:'new'});click('sample');
+ globalThis.fetch=async()=>({ok:true,json:async()=>({mode:'gemini-v2',model:'gemini-3.1-flash-lite',sections:[{section:'Nutrition & hydration',text:'Amelia declined breakfast.',evidence:['Amelia declined breakfast']}],observations:[],missing:[],notice:'AI draft'})});
+ await submit('report-form','gemini');assert.match(app.innerHTML,/Structured shift report/);assert.match(app.innerHTML,/Exact excerpts validated/);
+ click('save-report');assert.equal(getData().reports.at(-1).analysis.mode,'gemini-v2');
+ click('nav',{page:'new'});click('sample');globalThis.fetch=async()=>({ok:false,json:async()=>({error:'Quota exceeded'})});await submit('report-form','gemini');assert.match(app.innerHTML,/Quota exceeded/);assert.doesNotMatch(app.innerHTML,/Save shift report/);
+ }finally{globalThis.FormData=originalFormData;globalThis.fetch=originalFetch;}
+});

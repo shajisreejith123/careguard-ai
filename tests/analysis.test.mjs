@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {analyzeReport,deriveAlerts} from '../src/analysis.js';
+import {seed} from '../src/data.js';
+const r=(id,participantId,date,raw)=>({id,participantId,date,raw,analysis:analyzeReport(raw)});
+test('flags exact source evidence and missing handover',()=>{const raw='Amelia declined breakfast. Walked with staff.';const a=analyzeReport(raw);assert.equal(a.mode,'demo-rules-v1');assert.equal(a.observations[0].category,'nutrition');assert.ok(raw.includes(a.observations[0].excerpt));assert.ok(a.missing.some(x=>x.includes('Handover')));});
+test('simple negation is not flagged',()=>{assert.equal(analyzeReport('No dizziness reported.').observations.length,0);});
+test('cross-shift patterns require distinct reports of same participant within seven days',()=>{const a=deriveAlerts([r('1','A','2026-12-21','Declined breakfast. Ate very little.'),r('2','A','2026-12-24','Declined lunch.'),r('3','B','2026-12-24','Declined breakfast.'),r('4','A','2026-12-01','Declined dinner.')]);const p=a.filter(x=>x.type==='Cross-shift pattern');assert.equal(p.length,1);assert.equal(p[0].participantId,'A');assert.deepEqual([...new Set(p[0].evidence.map(e=>e.reportId))],['1','2']);});
+test('repeated observations in one shift do not create a pattern',()=>{assert.equal(deriveAlerts([r('1','A','2026-12-21','Declined breakfast. Ate very little.')]).filter(x=>x.type==='Cross-shift pattern').length,0);});
+test('seed has source-linked patterns, no unknown report IDs',()=>{const d=seed();const a=deriveAlerts(d.reports);assert.ok(a.some(x=>x.type==='Cross-shift pattern'));for(const alert of a)for(const e of alert.evidence)assert.ok(d.reports.find(r=>r.id===e.reportId).raw.includes(e.excerpt));});

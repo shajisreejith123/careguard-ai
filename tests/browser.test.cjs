@@ -1,0 +1,55 @@
+// Requires Playwright (optional dev dependency: npm install -D playwright).
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://localhost:3000');
+ await page.getByRole('heading',{name:'Care overview'}).waitFor();
+ await page.screenshot({path:'/tmp/careguard-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:'Participants',exact:true}).click();
+ await page.getByRole('textbox',{name:'Search participants'}).fill('Amelia');
+ assert.equal(await page.locator('.participant-card').count(),1);
+ await page.getByRole('button',{name:'View profile ›'}).click();
+ assert.equal(await page.locator('h1').textContent(),'Amelia Morgan');
+ await page.getByRole('button',{name:'New shift report',exact:true}).click();
+ await page.getByRole('button',{name:'Load sample'}).click();
+ await page.getByRole('button',{name:'Rule-based demo'}).click();
+ await page.getByText('Matched observations (2)').waitFor();
+ await page.getByRole('button',{name:'Save shift report'}).click();
+ await page.getByRole('heading',{name:/Shift report R-/}).waitFor();
+ await page.getByRole('button',{name:'Safety intelligence'}).click();
+ await page.getByLabel('Alert type').selectOption('Cross-shift pattern');
+ assert.ok(await page.locator('.alert-card').count()>=2);
+ page.on('dialog',d=>d.type()==='prompt'?d.accept('Fictional review'):d.accept());
+ await page.locator('.alert-card').first().getByRole('button',{name:'Mark reviewed'}).click();
+ await page.getByLabel('Review status').selectOption('Reviewed');
+ assert.equal(await page.locator('.alert-card').count(),1);
+ await page.reload();
+ await page.getByRole('button',{name:'Safety intelligence'}).click();
+ await page.getByLabel('Review status').selectOption('Reviewed');
+ assert.equal(await page.locator('.alert-card').count(),1);
+ await page.getByRole('button',{name:'Reopen review'}).click();
+ assert.equal(await page.locator('.alert-card').count(),0);
+ await page.getByRole('button',{name:'Report history',exact:true}).click();
+ assert.equal(await page.locator('tbody tr').count(),9);
+ await page.getByLabel('Filter participant').selectOption('P-104');
+ assert.equal(await page.locator('tbody tr').count(),4);
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await page.locator('#org').fill('Test Care');
+ await page.getByRole('button',{name:'Save settings'}).click();
+ await page.reload();assert.ok(await page.getByText('Test Care',{exact:true}).count());
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await page.getByRole('button',{name:'Reset demo data'}).click();
+ await page.getByRole('button',{name:'Report history',exact:true}).click();assert.equal(await page.locator('tbody tr').count(),8);
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Toggle menu'}).click();
+ await page.getByRole('button',{name:'Overview',exact:true}).click();
+ await page.screenshot({path:'/tmp/careguard-mobile.png',fullPage:true});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ assert.deepEqual(errors,[]);
+ console.log('Browser flow passed: participant search, report analysis/save, pattern review persistence, filtering, settings/reset and mobile layout.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

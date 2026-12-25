@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {validateTimeline,analyzeTimeline} from '../server/longitudinal.mjs';
+const reports=[{id:'a',date:'2026-12-21',raw:'Declined breakfast.'},{id:'b',date:'2026-12-22',raw:'Ate very little.'}];const fixture={patterns:[{title:'Intake',summary:'Reduced intake across two notes.',evidence:[{reportId:'a',excerpt:'Declined breakfast.'},{reportId:'b',excerpt:'Ate very little.'}]}]};
+test('timeline validates two exact sources',()=>assert.equal(validateTimeline(fixture,reports,'test').patterns[0].evidence.length,2));
+test('timeline rejects invented evidence and duplicate report sources',()=>{for(const e of [{reportId:'b',excerpt:'Invented'},{reportId:'a',excerpt:'Declined breakfast.'}]){const bad=structuredClone(fixture);bad.patterns[0].evidence[1]=e;assert.throws(()=>validateTimeline(bad,reports,'test'));}});
+test('timeline calls Gemini with mocked response',async()=>{const r=await analyzeTimeline(reports,{apiKey:'test',fetchImpl:async()=>new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(fixture)}]}}]}))});assert.equal(r.patterns.length,1);});
