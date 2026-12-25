@@ -9,7 +9,33 @@ CareGuard AI is an AI-powered care documentation and longitudinal observation pl
 Rather than simply generating summaries, CareGuard AI connects observations to their original source evidence, identifies recurring patterns across shifts and supports accountable human review.
 
 > Research and hackathon prototype. Synthetic data only. Not a clinical decision-making system.
+## Product Demonstration
 
+### Care Overview
+
+![CareGuard AI Overview](screenshots/01-care-overview.png)
+
+### AI-Powered Shift Documentation
+
+![New Shift Report](screenshots/02-new-shift-report.png)
+
+![Gemini Analysis](screenshots/03-gemini-analysis.png)
+
+### Evidence-Linked Safety Intelligence
+
+![Safety Intelligence](screenshots/Safety_Intelligence.png)
+
+### Longitudinal Participant Intelligence
+
+![Gemini Longitudinal Analysis](screenshots/Gemini_Longitudinal_Analysis_01.png)
+
+### AI Evaluation and Benchmarking
+
+![AI Evaluation](screenshots/AI_Evaluation.png)
+
+[View all 11 product screenshots](screenshots/)
+
+---
 ## The Problem
 
 Disability support workers regularly document participant activities, wellbeing observations and shift handovers through unstructured written notes.
@@ -202,6 +228,7 @@ careguard-ai/
 │   ├── intelligence.js
 │   └── style.css
 ├── tests/
+├── screenshots/
 ├── .env.example
 ├── .gitignore
 ├── index.html
