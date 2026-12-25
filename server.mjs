@@ -12,7 +12,7 @@ if(existsSync(envFile)&&typeof process.loadEnvFile==='function')process.loadEnvF
 const files=new Map([
  ['/', ['index.html','text/html; charset=utf-8']],
  ['/index.html',['index.html','text/html; charset=utf-8']],
- ...['app','data','analysis','api','evaluation','intelligence'].map(n=>['/src/'+n+'.js',['src/'+n+'.js','text/javascript; charset=utf-8']]),
+ ...['app','data','analysis','api','evaluation','intelligence','benchmark'].map(n=>['/src/'+n+'.js',['src/'+n+'.js','text/javascript; charset=utf-8']]),
  ['/src/style.css',['src/style.css','text/css; charset=utf-8']]
 ]);
 const send=(res,status,data,type='application/json; charset=utf-8')=>{
